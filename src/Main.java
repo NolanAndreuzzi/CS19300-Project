@@ -12,14 +12,15 @@ import java.time.DateTimeException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.Map;
+import java.util.*;
 
 public class Main {
+    public static final List<String> AVAILABLE_NUTRIENTS = Arrays.asList("total fat", "sodium", "sugar",
+            "dietary fiber", "protein", "calcium", "iron");
     public static final String API = "https://api.hfs.purdue.edu/menus/v2";
     public static final HttpClient CLIENT = HttpClient.newHttpClient();
-    public static String prioritizedNutrient = "Protein";
+    public static String prioritizedNutrient = "protein";
+    public static List<String> intolerances = new ArrayList<>();
     // I cache the most efficient foods from all halls because
     // 1. java doesnt have tuples so I need to use state to store them
     // 2. I dont want to calculate them again
@@ -41,7 +42,7 @@ public class Main {
             } catch (NumberFormatException e) {
                 response = -1;
             }
-            if (response > 3 || response < 1) {
+            if (response > 4 || response < 1) {
                 IO.println("Please enter a valid option:");
                 continue;
             }
@@ -61,6 +62,23 @@ public class Main {
                     }
                     IO.readln("\nPress enter to continue.");
 
+                }
+                case 3 -> {
+                    IO.println("You are currently prioritizing: " + prioritizedNutrient);
+                    IO.println("Here is a list of nutrients you can prioritize:");
+                    IO.println("==============");
+                    for (String nutrient : AVAILABLE_NUTRIENTS) {
+                        IO.println(nutrient);
+                    }
+                    IO.println("==============");
+                    IO.println("Type the name of one of these nutrients to prioritize that, otherwise enter something else to return.");
+                    String line = IO.readln();
+                    if (AVAILABLE_NUTRIENTS.contains(line.toLowerCase())) {
+                        IO.println("Now prioritizing: " + line);
+                        prioritizedNutrient = line.toLowerCase();
+                    }
+                } case 4 -> {
+                    System.exit(0);
                 }
             }
 
@@ -181,9 +199,9 @@ public class Main {
         double calories = -1.0, nutrientAmount = -1.0;
         JsonNode nutrients = itemData.path("Nutrition");
         for (JsonNode nutrientData : nutrients) {
-            if (nutrientData.get("Name").asText().equals(nutrient)) {
+            if (nutrientData.get("Name").asText().equalsIgnoreCase(nutrient)) {
                 nutrientAmount = nutrientData.get("Value").asDouble();
-            } else if (nutrientData.get("Name").asText().equals("Calories")) {
+            } else if (nutrientData.get("Name").asText().equalsIgnoreCase("Calories")) {
                 calories = nutrientData.get("Value").asDouble();
             }
         }
