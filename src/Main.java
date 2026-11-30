@@ -17,6 +17,8 @@ import java.util.*;
 public class Main {
     public static final List<String> AVAILABLE_NUTRIENTS = Arrays.asList("total fat", "sodium", "sugar",
             "dietary fiber", "protein", "calcium", "iron");
+    public static final List<String> AVAILABLE_PREFERENCES = Arrays.asList("coconut", "eggs", "fish", "gluten", "milk",
+            "peanuts", "sesame", "shellfish", "soy", "tree nuts", "vegetarian", "vegan", "wheat");
     public static final String API = "https://api.hfs.purdue.edu/menus/v2";
     public static final HttpClient CLIENT = HttpClient.newHttpClient();
     public static String prioritizedNutrient = "protein";
@@ -26,6 +28,8 @@ public class Main {
     // 2. I dont want to calculate them again
     // 3. and I want the user to be able to get the most efficient foods from even the least efficient halls
     public static Map<String, ArrayList<JsonNode>> cachedFoods = new HashMap<>();
+    // Cache data for item ids to lower API calls
+    public static Map<String, JsonNode> cachedItemData = new HashMap<>();
 
     public static void main(String[] args) {
         //rankBestDiningHalls(LocalDateTime.now());
@@ -33,7 +37,7 @@ public class Main {
         IO.println("Welcome to PurduePlate. Please enter an option below to get started.");
         while(true) {
             IO.println("[1] Find a dining hall.");
-            IO.println("[2] Add an allergen or intolerance.");
+            IO.println("[2] Add an allergen, diet, or intolerance.");
             IO.println("[3] Change nutrient priority.");
             IO.println("[4] Exit program.");
             int response;
@@ -62,6 +66,30 @@ public class Main {
                     }
                     IO.readln("\nPress enter to continue.");
 
+                }
+                case 2 -> {
+                    if (intolerances.size() == 0) {
+                        IO.println("You currently have no preferences set.");
+                    }
+                    else IO.println("Your current food preferences: " + String.join(", ", intolerances));
+
+                    IO.println("Here is a list of intolerances, diets, and allergens: ");
+                    IO.println("==============");
+                    for (String preference : AVAILABLE_PREFERENCES) {
+                        IO.println(preference);
+                    }
+                    IO.println("==============");
+                    IO.println("Type the name of one of these to add/remove it from your list, or enter anything else to return to the main menu.");
+                    String line = IO.readln();
+                    if (AVAILABLE_PREFERENCES.contains(line.toLowerCase())) {
+                        if (intolerances.contains(line)) {
+                            IO.println("Removed " + line + " from your list.");
+                            intolerances.remove(line);
+                        } else {
+                            IO.println("Added " + line + " to your list.");
+                            intolerances.add(line);
+                        }
+                    }
                 }
                 case 3 -> {
                     IO.println("You are currently prioritizing: " + prioritizedNutrient);
@@ -183,14 +211,22 @@ public class Main {
      * @param itemId - The id of an item, NOT its name. included in the menu json data
      * @param nutrient - String of nutrient
      * @return The "nutrient efficiency" of an item, its calories divided by the amount of the nutrient in grams.
+     * If the item contains an allergen, efficiency is 0.0
      */
     public static double getNutrientEfficiency(String itemId, String nutrient) {
         JsonNode itemData;
-        try {
-            itemData = getJsonData(API + "/items/" + itemId);
-        } catch (IOException | InterruptedException e) {
-            return 0.0f;
+        if (cachedItemData.containsKey(itemId)) {
+            itemData = cachedItemData.get(itemId);
         }
+        else {
+            try {
+                itemData = getJsonData(API + "/items/" + itemId);
+                cachedItemData.put(itemId, itemData);
+            } catch (IOException | InterruptedException e) {
+                return 0.0f;
+            }
+        }
+
         // Some items don't have nutrients, like earhart pizza station
         // so we skip those
         if (!itemData.path("NutritionReady").asBoolean()) {
@@ -198,14 +234,39 @@ public class Main {
         }
         double calories = -1.0, nutrientAmount = -1.0;
         JsonNode nutrients = itemData.path("Nutrition");
+        JsonNode allergens = itemData.path("Allergens");
+        if (!intolerances.isEmpty()) {
+            for (JsonNode allergenData : allergens) {
+                String name = allergenData.path("Name").asText().toLowerCase();
+                if (intolerances.contains(name)) {
+                    boolean isPresent = allergenData.path("Value").asBoolean();
+                    // Vegetarian and vegan options SHOULD appear if they match an intolerance
+                    if ("vegetarian".equals(name) || "vegan".equals(name)) {
+                        if (!isPresent) {
+                            return 0.0;
+                        }
+                    }
+                    // Allergies like peanuts should NOT appear
+                    else {
+                        if (isPresent) {
+                            return 0.0;
+                        }
+                    }
+                }
+            }
+        }
         for (JsonNode nutrientData : nutrients) {
+
             if (nutrientData.get("Name").asText().equalsIgnoreCase(nutrient)) {
                 nutrientAmount = nutrientData.get("Value").asDouble();
             } else if (nutrientData.get("Name").asText().equalsIgnoreCase("Calories")) {
                 calories = nutrientData.get("Value").asDouble();
             }
         }
-        if (calories <= 0.0 || nutrientAmount <= 0.0) {
+        // Check if serving is less than 1g to not only avoid division by zero,
+        // but also get rid of things like shredded lettuce counting as "high protein" because of its
+        // 4 calorie servings
+        if (calories <= 0.0 || nutrientAmount <= 1.0) {
             return 0.0;
         }
         return nutrientAmount / calories;
@@ -253,5 +314,6 @@ public class Main {
 
         }
         IO.println("===============================");
+        IO.println("Search was applied using your allergies/diets/intolerances: " + String.join(", ", intolerances));
     }
 }
