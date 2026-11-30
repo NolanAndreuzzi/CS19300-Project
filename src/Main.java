@@ -17,7 +17,7 @@ public class Main {
     public static final String API = "https://api.hfs.purdue.edu/menus/v2";
     public static final HttpClient CLIENT = HttpClient.newHttpClient();
 
-    String prioritizedNutrient = "Protein";
+    public static String prioritizedNutrient = "Protein";
     public static void main(String[] args) {
     IO.println(getDiningHalls());
         for (String hall : getDiningHalls()) {
@@ -95,6 +95,7 @@ public class Main {
                 for (JsonNode station : meal.path("Stations")) {
                     for (JsonNode item : station.path("Items")) {
                         IO.println(item.path("Name").asText());
+                        IO.println(getNutrientEfficiency(item.path("ID").asText(), prioritizedNutrient));
                         return;
                     }
                 }
@@ -102,5 +103,39 @@ public class Main {
         } catch (IOException | InterruptedException e) {
             IO.println("Could not fetch menu.");
         }
+    }
+
+    /**
+     * Helper method to get an item's nutrient efficiency
+     * @param itemId - The id of an item, NOT its name. included in the menu json data
+     * @param nutrient - String of nutrient
+     * @return The "nutrient efficiency" of an item, its calories divided by the amount of the nutrient in grams.
+     */
+    public static double getNutrientEfficiency(String itemId, String nutrient) {
+        JsonNode itemData;
+        try {
+            itemData = getJsonData(API + "/items/" + itemId);
+        } catch (IOException | InterruptedException e) {
+            return 0.0f;
+        }
+        // Some items don't have nutrients, like earhart pizza
+        // so we skip those
+        if (!itemData.path("NutritionReady").asBoolean()) {
+            return 0.0;
+        }
+        double calories = -1.0, nutrientAmount = -1.0;
+        JsonNode nutrients = itemData.path("Nutrition");
+        for (JsonNode nutrientData : nutrients) {
+            if (nutrientData.get("Name").asText().equals(nutrient)) {
+                nutrientAmount = nutrientData.get("Value").asDouble();
+            } else if (nutrientData.get("Name").asText().equals("Calories")) {
+                calories = nutrientData.get("Value").asDouble();
+            }
+        }
+        if (calories == -1.0 || nutrientAmount == -1.0) {
+            return 0.0;
+        }
+        return calories / nutrientAmount;
+
     }
 }
