@@ -9,6 +9,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.DateTimeException;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.ArrayList;
@@ -26,16 +27,17 @@ public class Main {
     public static Map<String, ArrayList<JsonNode>> cachedFoods = new HashMap<>();
 
     public static void main(String[] args) {
-        rankBestDiningHalls(LocalDateTime.now());
+        //rankBestDiningHalls(LocalDateTime.now());
         //  basic program structure stuff. this isn't important to this commit but I will re-add it later.
-        /* IO.println("Welcome to PurduePlate. Please enter an option below to get started.");
+        IO.println("Welcome to PurduePlate. Please enter an option below to get started.");
         while(true) {
             IO.println("[1] Find a dining hall.");
             IO.println("[2] Add an allergen or intolerance.");
             IO.println("[3] Change nutrient priority.");
+            IO.println("[4] Exit program.");
             int response;
             try {
-                response = Integer.parseInt(IO.readln("\n"));
+                response = Integer.parseInt(IO.readln());
             } catch (NumberFormatException e) {
                 response = -1;
             }
@@ -43,10 +45,28 @@ public class Main {
                 IO.println("Please enter a valid option:");
                 continue;
             }
+            switch (response) {
+                case 1 -> {
+                    String time = IO.readln("Enter military time (ex. 17:00 is 5:00 PM, 02:00 is 2:00 AM), or just press enter to use current time.\n");
+                    if (time.isEmpty()) {
+                        rankBestDiningHalls(LocalDateTime.now());
+                    } else {
+                        try {
+                            LocalTime parsedTime = LocalTime.parse(time);
+                            rankBestDiningHalls(LocalDateTime.of(LocalDate.now(), parsedTime));
+                        } catch (DateTimeException e) {
+                            IO.println("Invalid time.");
+                            continue;
+                        }
+                    }
+                    IO.readln("\nPress enter to continue.");
+
+                }
+            }
 
             IO.println("Please enter an option:");
 
-        } */
+        }
     }
 
     public static ArrayList<String> getDiningHalls() {
@@ -176,6 +196,7 @@ public class Main {
 
 
     public static void rankBestDiningHalls(LocalDateTime time) {
+        IO.println("Please wait while the program loads API data...");
         HashMap<String, Double> hallEfficiencies = new HashMap<>();
         for (String hall : getDiningHalls()) {
             hallEfficiencies.put(hall, getDiningHallEfficiency(hall, time));
@@ -193,6 +214,7 @@ public class Main {
             }
             rankedHalls.add(indexToAdd, hall);
         }
+        IO.println("===============================");
         if (rankedHalls.isEmpty()) {
             IO.println("There are no valid dining courts available");
         }
@@ -202,14 +224,16 @@ public class Main {
             for (JsonNode item : cachedFoods.get(rankedHalls.get(0))){
                 IO.println(item.path("Name").asText());
             }
-            IO.println();
             for (int i = 1; i < rankedHalls.size(); i++) {
+                IO.println("===============================");
                 IO.println("The next best dining hall is: " + rankedHalls.get(i));
                 IO.println("The items highest in " + prioritizedNutrient + " are:");
                 for (JsonNode item : cachedFoods.get(rankedHalls.get(i))){
                     IO.println(item.path("Name").asText());
                 }
             }
+
         }
+        IO.println("===============================");
     }
 }
