@@ -5,24 +5,29 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
 import java.net.URI;
-import java.net.URLEncoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
-import java.nio.charset.StandardCharsets;
-import java.time.LocalDate;
+import java.time.DateTimeException;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Map;
 
 public class Main {
     public static final String API = "https://api.hfs.purdue.edu/menus/v2";
     public static final HttpClient CLIENT = HttpClient.newHttpClient();
-
     public static String prioritizedNutrient = "Protein";
+    // I cache the most efficient foods from all halls because
+    // 1. java doesnt have tuples so I need to use state to store them
+    // 2. I dont want to calculate them again
+    // 3. and I want the user to be able to get the most efficient foods from even the least efficient halls
+    public static Map<String, ArrayList<JsonNode>> cachedFoods = new HashMap<>();
+
     public static void main(String[] args) {
-    IO.println(getDiningHalls());
-        for (String hall : getDiningHalls()) {
-            printFirstItem(hall);
-        }
+        IO.println(getDiningHalls());
+        rankBestDiningHalls(LocalDateTime.now());
         //  basic program structure stuff. this isn't important to this commit but I will re-add it later.
         /* IO.println("Welcome to PurduePlate. Please enter an option below to get started.");
         while(true) {
@@ -85,23 +90,56 @@ public class Main {
 
     // The Json tree for a menu is kind of confusingly structured
     // Each hall has a meal (lunch, dinner, etc.) which contain stations, which contain items
-    public static void printFirstItem(String hall) {
+    // Meals also have Hours, which is how I check which one is open right now
+    public static double getDiningHallEfficiency(String hall, LocalDateTime date) {
+        cachedFoods.put(hall, new ArrayList<>());
         try {
             // The url for the menu api call is ([API]/locations/[dininghall]/[date])
-            String encoded = URLEncoder.encode(hall, StandardCharsets.UTF_8).replace("+", "%20");
-            JsonNode menu = getJsonData(API + "/locations/" + encoded + "/" + LocalDate.now());
-
+            LocalTime time = date.toLocalTime();
+            JsonNode menu = getJsonData(API + "/locations/" + hall + "/" + date.toLocalDate());
+            double efficiency = 0.0;
+            // Cache the two best items from the hall so we can reference them later to tell the user
+            JsonNode bestItem = null, secondBestItem = null;
+            double bestEff = Double.MIN_VALUE, secondBestEff = Double.MIN_VALUE;
             for (JsonNode meal : menu.path("Meals")) {
+                JsonNode hours = meal.path("Hours");
+                LocalTime startTime, endTime;
+                try {
+                    startTime = LocalTime.parse(hours.path("StartTime").asText());
+                    endTime = LocalTime.parse(hours.path("EndTime").asText());
+                } catch (DateTimeException e) {
+                    continue;
+                }
+
+                // If it's breakfast, don't access lunch meals
+                if (time.isBefore(startTime) || time.isAfter(endTime)) {
+                    continue;
+                }
                 for (JsonNode station : meal.path("Stations")) {
                     for (JsonNode item : station.path("Items")) {
-                        IO.println(item.path("Name").asText());
-                        IO.println(getNutrientEfficiency(item.path("ID").asText(), prioritizedNutrient));
-                        return;
+                        double itemEfficiency = getNutrientEfficiency(item.path("ID").asText(), prioritizedNutrient);
+                        if (itemEfficiency > bestEff) {
+                            secondBestItem = bestItem;
+                            secondBestEff = bestEff;
+                            bestItem = item;
+                            bestEff = itemEfficiency;
+                        } else if (itemEfficiency > secondBestEff) {
+                            secondBestItem = item;
+                            secondBestEff = bestEff;
+                        }
+                        efficiency += itemEfficiency;
+
                     }
                 }
+
             }
-        } catch (IOException | InterruptedException e) {
-            IO.println("Could not fetch menu.");
+            cachedFoods.get(hall).add(bestItem);
+            cachedFoods.get(hall).add(secondBestItem);
+            IO.println(efficiency);
+            return efficiency;
+        } catch (IOException | InterruptedException | DateTimeException e) {
+            e.printStackTrace();
+            return 0.0;
         }
     }
 
@@ -118,7 +156,7 @@ public class Main {
         } catch (IOException | InterruptedException e) {
             return 0.0f;
         }
-        // Some items don't have nutrients, like earhart pizza
+        // Some items don't have nutrients, like earhart pizza station
         // so we skip those
         if (!itemData.path("NutritionReady").asBoolean()) {
             return 0.0;
@@ -132,10 +170,30 @@ public class Main {
                 calories = nutrientData.get("Value").asDouble();
             }
         }
-        if (calories == -1.0 || nutrientAmount == -1.0) {
+        if (calories <= 0.0 || nutrientAmount <= 0.0) {
             return 0.0;
         }
         return calories / nutrientAmount;
 
+    }
+
+
+    public static void rankBestDiningHalls(LocalDateTime time) {
+        HashMap<String, Double> hallEfficiencies = new HashMap<>();
+        for (String hall : getDiningHalls()) {
+            hallEfficiencies.put(hall, getDiningHallEfficiency(hall, time));
+        }
+        ArrayList<String> rankedHalls = new ArrayList<>();
+        for (String hall: hallEfficiencies.keySet()) {
+            int indexToAdd = 0;
+            for (indexToAdd = 0; indexToAdd < rankedHalls.size(); indexToAdd++) {
+                if (hallEfficiencies.get(hall) <= hallEfficiencies.get(rankedHalls.get(indexToAdd))) {
+                    break;
+                }
+            }
+            rankedHalls.add(indexToAdd, hall);
+        }
+
+        IO.println(rankedHalls);
     }
 }
