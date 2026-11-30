@@ -26,7 +26,6 @@ public class Main {
     public static Map<String, ArrayList<JsonNode>> cachedFoods = new HashMap<>();
 
     public static void main(String[] args) {
-        IO.println(getDiningHalls());
         rankBestDiningHalls(LocalDateTime.now());
         //  basic program structure stuff. this isn't important to this commit but I will re-add it later.
         /* IO.println("Welcome to PurduePlate. Please enter an option below to get started.");
@@ -131,11 +130,9 @@ public class Main {
 
                     }
                 }
-
             }
             cachedFoods.get(hall).add(bestItem);
             cachedFoods.get(hall).add(secondBestItem);
-            IO.println(efficiency);
             return efficiency;
         } catch (IOException | InterruptedException | DateTimeException e) {
             e.printStackTrace();
@@ -173,7 +170,7 @@ public class Main {
         if (calories <= 0.0 || nutrientAmount <= 0.0) {
             return 0.0;
         }
-        return calories / nutrientAmount;
+        return nutrientAmount / calories;
 
     }
 
@@ -185,15 +182,34 @@ public class Main {
         }
         ArrayList<String> rankedHalls = new ArrayList<>();
         for (String hall: hallEfficiencies.keySet()) {
+            if (hallEfficiencies.get(hall) <= 0.0) {
+                continue;
+            }
             int indexToAdd = 0;
             for (indexToAdd = 0; indexToAdd < rankedHalls.size(); indexToAdd++) {
-                if (hallEfficiencies.get(hall) <= hallEfficiencies.get(rankedHalls.get(indexToAdd))) {
+                if (hallEfficiencies.get(hall) > hallEfficiencies.get(rankedHalls.get(indexToAdd))) {
                     break;
                 }
             }
             rankedHalls.add(indexToAdd, hall);
         }
-
-        IO.println(rankedHalls);
+        if (rankedHalls.isEmpty()) {
+            IO.println("There are no valid dining courts available");
+        }
+        else {
+            IO.println("The best dining hall is: " + rankedHalls.get(0));
+            IO.println("The items highest in " + prioritizedNutrient + " are:");
+            for (JsonNode item : cachedFoods.get(rankedHalls.get(0))){
+                IO.println(item.path("Name").asText());
+            }
+            IO.println();
+            for (int i = 1; i < rankedHalls.size(); i++) {
+                IO.println("The next best dining hall is: " + rankedHalls.get(i));
+                IO.println("The items highest in " + prioritizedNutrient + " are:");
+                for (JsonNode item : cachedFoods.get(rankedHalls.get(i))){
+                    IO.println(item.path("Name").asText());
+                }
+            }
+        }
     }
 }
