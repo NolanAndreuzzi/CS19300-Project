@@ -166,6 +166,7 @@ public class Main {
             // Cache the two best items from the hall so we can reference them later to tell the user
             JsonNode bestItem = null, secondBestItem = null;
             double bestEff = Double.MIN_VALUE, secondBestEff = Double.MIN_VALUE;
+            String bestId = null, secondBestId = null;
             for (JsonNode meal : menu.path("Meals")) {
                 JsonNode hours = meal.path("Hours");
                 LocalTime startTime, endTime;
@@ -182,15 +183,24 @@ public class Main {
                 }
                 for (JsonNode station : meal.path("Stations")) {
                     for (JsonNode item : station.path("Items")) {
-                        double itemEfficiency = getNutrientEfficiency(item.path("ID").asText(), prioritizedNutrient);
+                        String id = item.path("ID").asText();
+                        // Fixes bug allowing multiple foods to be the best, since some items are duplicated for whatever reason
+                        if (id.equals(bestId) || id.equals(secondBestId)) {
+                            continue;
+                        }
+
+                        double itemEfficiency = getNutrientEfficiency(id, prioritizedNutrient);
                         if (itemEfficiency > bestEff) {
                             secondBestItem = bestItem;
                             secondBestEff = bestEff;
+                            secondBestId = bestId;
                             bestItem = item;
+                            bestId = id;
                             bestEff = itemEfficiency;
                         } else if (itemEfficiency > secondBestEff) {
                             secondBestItem = item;
                             secondBestEff = bestEff;
+                            secondBestId = id;
                         }
                         efficiency += itemEfficiency;
 
@@ -240,13 +250,13 @@ public class Main {
                 String name = allergenData.path("Name").asText().toLowerCase();
                 if (intolerances.contains(name)) {
                     boolean isPresent = allergenData.path("Value").asBoolean();
-                    // Vegetarian and vegan options SHOULD appear if they match an intolerance
+                    // Vegetarian and vegan options SHOULD appear if they match the diets
                     if ("vegetarian".equals(name) || "vegan".equals(name)) {
                         if (!isPresent) {
                             return 0.0;
                         }
                     }
-                    // Allergies like peanuts should NOT appear
+                    // Foods with allergies like peanuts should NOT appear if they are present
                     else {
                         if (isPresent) {
                             return 0.0;
@@ -269,7 +279,14 @@ public class Main {
         if (calories <= 0.0 || nutrientAmount <= 1.0) {
             return 0.0;
         }
-        return nutrientAmount / calories;
+        //
+        double score = nutrientAmount / calories;
+        // Tend the score toward items with higher nutrient amounts, even if nutrients per calorie are technically lower.
+        // For example, broccoli florets are counted as higher protein than chicken strips without this change.
+        // Even though broccoli florets technically have higher g/c, the protein is much easier to get with the chicken
+        // The division by 10 is kind of random, but it experimentally works.
+        score += nutrientAmount / 10;
+        return score;
 
     }
 
