@@ -26,7 +26,7 @@ public class Main {
 
 
     public static String prioritizedNutrient = "protein";
-    public static List<String> intolerances = new ArrayList<>();
+    public static ArrayList<String> intolerances = new ArrayList<>();
     // I cache the most efficient foods from all halls because
     // 1. java doesnt have tuples so I need to use state to store them
     // 2. I dont want to calculate them again
@@ -117,6 +117,56 @@ public class Main {
 
             IO.println("Please enter an option:");
 
+        }
+    }
+
+    /**
+     * Method that ranks and prints dining halls according to their scores
+     * Also prints the cached best items
+     *
+     * @param time - the time you want to rank the dining halls at
+     */
+    public static void rankBestDiningHalls(LocalDateTime time) {
+        IO.println("Please wait while the program loads API data...");
+        HashMap<String, Double> hallEfficiencies = new HashMap<>();
+        for (String hall : getDiningHalls()) {
+            hallEfficiencies.put(hall, getDiningHallEfficiency(hall, time));
+        }
+        ArrayList<String> rankedHalls = new ArrayList<>();
+        for (String hall : hallEfficiencies.keySet()) {
+            if (hallEfficiencies.get(hall) <= 0.0) {
+                continue;
+            }
+            int indexToAdd = 0;
+            for (indexToAdd = 0; indexToAdd < rankedHalls.size(); indexToAdd++) {
+                if (hallEfficiencies.get(hall) > hallEfficiencies.get(rankedHalls.get(indexToAdd))) {
+                    break;
+                }
+            }
+            rankedHalls.add(indexToAdd, hall);
+        }
+        IO.println("===============================");
+        if (rankedHalls.isEmpty()) {
+            IO.println("There are no valid dining courts available");
+        } else {
+            IO.println("The best dining hall is: " + rankedHalls.get(0));
+            IO.println("The items highest in " + prioritizedNutrient + " are:");
+            for (JsonNode item : cachedFoods.get(rankedHalls.get(0))) {
+                IO.println(item.path("Name").asText());
+            }
+            for (int i = 1; i < rankedHalls.size(); i++) {
+                IO.println("===============================");
+                IO.println("The next best dining hall is: " + rankedHalls.get(i));
+                IO.println("The items highest in " + prioritizedNutrient + " are:");
+                for (JsonNode item : cachedFoods.get(rankedHalls.get(i))) {
+                    IO.println(item.path("Name").asText());
+                }
+            }
+
+        }
+        IO.println("===============================");
+        if (!intolerances.isEmpty()) {
+            IO.println("Search was applied using your allergies/diets/intolerances: " + String.join(", ", intolerances));
         }
     }
 
@@ -318,56 +368,6 @@ public class Main {
 
     }
 
-    /**
-     * Method that ranks and prints dining halls according to their scores
-     * Also prints the cached best items
-     *
-     * @param time - the time you want to rank the dining halls at
-     */
-    public static void rankBestDiningHalls(LocalDateTime time) {
-        IO.println("Please wait while the program loads API data...");
-        HashMap<String, Double> hallEfficiencies = new HashMap<>();
-        for (String hall : getDiningHalls()) {
-            hallEfficiencies.put(hall, getDiningHallEfficiency(hall, time));
-        }
-        ArrayList<String> rankedHalls = new ArrayList<>();
-        for (String hall : hallEfficiencies.keySet()) {
-            if (hallEfficiencies.get(hall) <= 0.0) {
-                continue;
-            }
-            int indexToAdd = 0;
-            for (indexToAdd = 0; indexToAdd < rankedHalls.size(); indexToAdd++) {
-                if (hallEfficiencies.get(hall) > hallEfficiencies.get(rankedHalls.get(indexToAdd))) {
-                    break;
-                }
-            }
-            rankedHalls.add(indexToAdd, hall);
-        }
-        IO.println("===============================");
-        if (rankedHalls.isEmpty()) {
-            IO.println("There are no valid dining courts available");
-        } else {
-            IO.println("The best dining hall is: " + rankedHalls.get(0));
-            IO.println("The items highest in " + prioritizedNutrient + " are:");
-            for (JsonNode item : cachedFoods.get(rankedHalls.get(0))) {
-                IO.println(item.path("Name").asText());
-            }
-            for (int i = 1; i < rankedHalls.size(); i++) {
-                IO.println("===============================");
-                IO.println("The next best dining hall is: " + rankedHalls.get(i));
-                IO.println("The items highest in " + prioritizedNutrient + " are:");
-                for (JsonNode item : cachedFoods.get(rankedHalls.get(i))) {
-                    IO.println(item.path("Name").asText());
-                }
-            }
-
-        }
-        IO.println("===============================");
-        if (!intolerances.isEmpty()) {
-            IO.println("Search was applied using your allergies/diets/intolerances: " + String.join(", ", intolerances));
-        }
-    }
-
     // self-explanatory, writes the current preferences and intolerances to a save file
     public static void savePreferences(String file) {
         try {
@@ -386,7 +386,7 @@ public class Main {
         try {
             BufferedReader reader = new BufferedReader(new FileReader(file));
             prioritizedNutrient = reader.readLine();
-            intolerances = List.of(reader.readLine().split(", "));
+            intolerances = new ArrayList<>(List.of(reader.readLine().split(", ")));
             reader.close();
             IO.println("Existing preferences loaded.");
             IO.println("Prioritizing nutrient: " + prioritizedNutrient);
