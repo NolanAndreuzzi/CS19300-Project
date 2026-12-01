@@ -1,3 +1,3 @@
-out/
-META_INF/
-.idea/
+/out
+/META-INF
+/.idea
