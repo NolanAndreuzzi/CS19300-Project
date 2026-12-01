@@ -3,7 +3,7 @@ package src;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
-import java.io.IOException;
+import java.io.*;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -21,6 +21,7 @@ public class Main {
             "peanuts", "sesame", "shellfish", "soy", "tree nuts", "vegetarian", "vegan", "wheat");
     public static final String API = "https://api.hfs.purdue.edu/menus/v2";
     public static final HttpClient CLIENT = HttpClient.newHttpClient();
+    public static final String SAVE_FILE = "save.txt";
     public static String prioritizedNutrient = "protein";
     public static List<String> intolerances = new ArrayList<>();
     // I cache the most efficient foods from all halls because
@@ -32,6 +33,7 @@ public class Main {
     public static Map<String, JsonNode> cachedItemData = new HashMap<>();
 
     public static void main(String[] args) {
+        loadPreferences(SAVE_FILE);
         IO.println("Welcome to PurduePlate. Please enter an option below to get started.");
         while(true) {
             IO.println("[1] Find a dining hall.");
@@ -88,6 +90,7 @@ public class Main {
                             intolerances.add(line);
                         }
                     }
+                    savePreferences(SAVE_FILE);
                 }
                 case 3 -> {
                     IO.println("You are currently prioritizing: " + prioritizedNutrient);
@@ -103,6 +106,7 @@ public class Main {
                         IO.println("Now prioritizing: " + line);
                         prioritizedNutrient = line.toLowerCase();
                     }
+                    savePreferences(SAVE_FILE);
                 } case 4 -> {
                     System.exit(0);
                 }
@@ -330,6 +334,32 @@ public class Main {
         IO.println("===============================");
         if (!intolerances.isEmpty()) {
             IO.println("Search was applied using your allergies/diets/intolerances: " + String.join(", ", intolerances));
+        }
+    }
+
+    public static void savePreferences(String file) {
+        try {
+            PrintWriter writer = new PrintWriter(file);
+            writer.println(prioritizedNutrient);
+            writer.println(String.join(", ", intolerances));
+            writer.close();
+        } catch (FileNotFoundException e) {
+            IO.println("Could not save preferences: " + e.getMessage());
+        }
+
+    }
+
+    public static void loadPreferences(String file) {
+        try {
+            BufferedReader reader = new BufferedReader(new FileReader(file));
+            prioritizedNutrient = reader.readLine();
+            intolerances = List.of(reader.readLine().split(", "));
+            reader.close();
+            IO.println("Existing preferences loaded.");
+            IO.println("Prioritizing nutrient: " + prioritizedNutrient);
+            IO.println("Intolerances/Dietary restrictions: " + String.join(", ", intolerances));
+        } catch (IOException e) {
+            IO.println("No existing preferences.");
         }
     }
 }
