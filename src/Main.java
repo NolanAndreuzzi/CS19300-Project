@@ -15,6 +15,7 @@ import java.time.LocalTime;
 import java.util.*;
 
 public class Main {
+    // These were fetched from the purdue menu API
     public static final List<String> AVAILABLE_NUTRIENTS = Arrays.asList("total fat", "sodium", "sugar",
             "dietary fiber", "protein", "calcium", "iron");
     public static final List<String> AVAILABLE_PREFERENCES = Arrays.asList("coconut", "eggs", "fish", "gluten", "milk",
@@ -22,6 +23,8 @@ public class Main {
     public static final String API = "https://api.hfs.purdue.edu/menus/v2";
     public static final HttpClient CLIENT = HttpClient.newHttpClient();
     public static final String SAVE_FILE = "save.txt";
+
+
     public static String prioritizedNutrient = "protein";
     public static List<String> intolerances = new ArrayList<>();
     // I cache the most efficient foods from all halls because
@@ -64,7 +67,7 @@ public class Main {
                             continue;
                         }
                     }
-                    IO.readln("\nPress enter to continue.");
+                    IO.readln("Press enter to continue.\n");
 
                 }
                 case 2 -> {
@@ -139,6 +142,13 @@ public class Main {
         }
     }
 
+    /**
+     * Helper method that gets an API HttpResponse and turns the JSON data into a Jackson JsonNode
+     * @param url - The url you want to fetch
+     * @return - a JsonNode created w/ response body
+     * @throws IOException
+     * @throws InterruptedException
+     */
     public static JsonNode getJsonData(String url) throws IOException, InterruptedException {
         ObjectMapper mapper = new ObjectMapper();
         HttpRequest request = HttpRequest.newBuilder()
@@ -155,9 +165,17 @@ public class Main {
 
     }
 
-    // The Json tree for a menu is kind of confusingly structured
-    // Each hall has a meal (lunch, dinner, etc.) which contain stations, which contain items
-    // Meals also have Hours, which is how I check which one is open right now
+    /**
+     * Method that gets the nutrient efficiency of a whole dining hall
+     * Adds each food item up with getNutrientEfficiency
+     * @param hall - String name of the dining hall
+     * @param date - Date and time to get dining hall at
+     * @return - dining hall score
+     */
+     //The Json tree for a menu is kind of confusingly structured
+     //Each hall has a meal (lunch, dinner, etc.) which contain stations, which contain items
+     //Meals also have Hours, which is how I check which one is open at a given time
+
     public static double getDiningHallEfficiency(String hall, LocalDateTime date) {
         cachedFoods.put(hall, new ArrayList<>());
         try {
@@ -256,6 +274,7 @@ public class Main {
         JsonNode allergens = itemData.path("Allergens");
         if (!intolerances.isEmpty()) {
             for (JsonNode allergenData : allergens) {
+                // ignored case so users can input capital letters if they want
                 String name = allergenData.path("Name").asText().toLowerCase();
                 if (intolerances.contains(name)) {
                     boolean isPresent = allergenData.path("Value").asBoolean();
@@ -299,7 +318,12 @@ public class Main {
 
     }
 
-
+    /**
+     * Method that ranks and prints dining halls according to their scores
+     * Also prints the cached best items
+     *
+     * @param time - the time you want to rank the dining halls at
+     */
     public static void rankBestDiningHalls(LocalDateTime time) {
         IO.println("Please wait while the program loads API data...");
         HashMap<String, Double> hallEfficiencies = new HashMap<>();
@@ -344,6 +368,7 @@ public class Main {
         }
     }
 
+    // self-explanatory, writes the current preferences and intolerances to a save file
     public static void savePreferences(String file) {
         try {
             PrintWriter writer = new PrintWriter(file);
@@ -356,6 +381,7 @@ public class Main {
 
     }
 
+    // same thing but loads them
     public static void loadPreferences(String file) {
         try {
             BufferedReader reader = new BufferedReader(new FileReader(file));
