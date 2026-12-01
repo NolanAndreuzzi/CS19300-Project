@@ -180,6 +180,13 @@ public class Main {
                     continue;
                 }
                 for (JsonNode station : meal.path("Stations")) {
+
+                    // The "By Request" options are often not very accessible
+                    // Having them included will probably just cloud better options
+                    if (station.path("Name").asText().equals("By Request")) {
+                        continue;
+                    }
+
                     for (JsonNode item : station.path("Items")) {
                         String id = item.path("ID").asText();
                         // Fixes bug allowing multiple foods to be the best, since some items are duplicated for whatever reason
