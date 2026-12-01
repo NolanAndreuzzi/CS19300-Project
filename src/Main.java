@@ -32,8 +32,6 @@ public class Main {
     public static Map<String, JsonNode> cachedItemData = new HashMap<>();
 
     public static void main(String[] args) {
-        //rankBestDiningHalls(LocalDateTime.now());
-        //  basic program structure stuff. this isn't important to this commit but I will re-add it later.
         IO.println("Welcome to PurduePlate. Please enter an option below to get started.");
         while(true) {
             IO.println("[1] Find a dining hall.");
@@ -298,7 +296,7 @@ public class Main {
             hallEfficiencies.put(hall, getDiningHallEfficiency(hall, time));
         }
         ArrayList<String> rankedHalls = new ArrayList<>();
-        for (String hall: hallEfficiencies.keySet()) {
+        for (String hall : hallEfficiencies.keySet()) {
             if (hallEfficiencies.get(hall) <= 0.0) {
                 continue;
             }
@@ -313,24 +311,25 @@ public class Main {
         IO.println("===============================");
         if (rankedHalls.isEmpty()) {
             IO.println("There are no valid dining courts available");
-        }
-        else {
+        } else {
             IO.println("The best dining hall is: " + rankedHalls.get(0));
             IO.println("The items highest in " + prioritizedNutrient + " are:");
-            for (JsonNode item : cachedFoods.get(rankedHalls.get(0))){
+            for (JsonNode item : cachedFoods.get(rankedHalls.get(0))) {
                 IO.println(item.path("Name").asText());
             }
             for (int i = 1; i < rankedHalls.size(); i++) {
                 IO.println("===============================");
                 IO.println("The next best dining hall is: " + rankedHalls.get(i));
                 IO.println("The items highest in " + prioritizedNutrient + " are:");
-                for (JsonNode item : cachedFoods.get(rankedHalls.get(i))){
+                for (JsonNode item : cachedFoods.get(rankedHalls.get(i))) {
                     IO.println(item.path("Name").asText());
                 }
             }
 
         }
         IO.println("===============================");
-        IO.println("Search was applied using your allergies/diets/intolerances: " + String.join(", ", intolerances));
+        if (!intolerances.isEmpty()) {
+            IO.println("Search was applied using your allergies/diets/intolerances: " + String.join(", ", intolerances));
+        }
     }
 }
